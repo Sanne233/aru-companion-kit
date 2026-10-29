@@ -44,6 +44,8 @@ const DEFAULT_CONFIG = {
     minDelaySec: 15,        // 焦虑值 = 100 时等多久
     maxDelaySec: 180,       // 焦虑值 = 阈值 时等多久
     maxChain: 10,           // 用户不回时最多连续追发几次
+    risePerMinute: 1,       // 你不说话时，焦虑值每分钟自动 +几（0 = 不自动涨）
+    stepPerFollowUp: 10,    // 每追发一次，焦虑值至少比上一次高几（0 = 完全听协作者自己的）
     // 追发时交给协作者的提示词。可用变量：{{count}} 第几次 {{max}} 上限 {{silence}} 对方多久没说话
     // {{now}} 当前时间 {{field}} 字段名 {{value}} 上一条的焦虑值 {{name}} 协作者名字
     prompt: [
@@ -152,6 +154,18 @@ export function readStateValue(text, field) {
   const m = String(text ?? "").match(new RegExp(`${esc}\\s*[:：]\\s*(-?\\d+(?:\\.\\d+)?)`));
   return m ? Number(m[1]) : null;
 }
+// 焦虑值随沉默上涨：从 start 开始每分钟 +rate；找到「焦虑值够高且已经等够对应时间」的最早时刻（毫秒，相对上一条回复）
+export function anxietyDue(start, a, horizonMs = 24 * 3600_000) {
+  const rate = Math.max(0, Number(a.risePerMinute) || 0);
+  const effAt = (ms) => Math.min(100, start + (rate * ms) / 60_000);
+  for (let ms = 0; ms <= horizonMs; ms += 5000) {
+    const d = anxietyDelaySec(effAt(ms), a);
+    if (d !== null && ms >= d * 1000) return { dueMs: ms, effAt };
+    if (rate === 0 && d === null) break; // 不会涨，也就永远到不了阈值
+  }
+  return { dueMs: null, effAt };
+}
+
 // 焦虑值 → 等待秒数：阈值 → 最长等待，100 → 最短等待，中间线性
 export function anxietyDelaySec(value, a) {
   if (value === null || value < a.threshold) return null;
@@ -318,16 +332,23 @@ class Companion {
     // 1) 焦虑追发
     const a = cfg.anxiety;
     const value = a.enabled ? readStateValue(last.content, a.field) : null;
-    const delay = a.enabled ? anxietyDelaySec(value, a) : null;
+    // 起点：协作者自己给的值；追发链里每次至少比上一次高 stepPerFollowUp
+    const start = value === null ? null
+      : Math.min(100, st.anxiety > 0 && st.effAnxiety != null ? Math.max(value, st.effAnxiety + (Number(a.stepPerFollowUp) || 0)) : value);
+    const { dueMs, effAt } = start === null ? { dueMs: null } : anxietyDue(start, a);
     // 追发过期：错过太久（比如整晚都在睡眠时段）就不再补发「你在忙吗」，交给下面的主动找你
-    const overdue = delay !== null && now > lastAt + Math.max(delay * 3000, 30 * 60_000);
-    if (delay !== null && st.anxiety < a.maxChain && !overdue) {
-      if (now < lastAt + delay * 1000) return;
+    const overdue = dueMs !== null && now > lastAt + dueMs + 30 * 60_000;
+    if (dueMs !== null && st.anxiety < a.maxChain && !overdue) {
+      if (now < lastAt + dueMs) return;
       if (quiet && cfg.quietHours.appliesToAnxiety) return;
       const k = st.anxiety + 1;
+      const eff = Math.round(effAt(now - lastAt));
       const text = renderPrompt(a.prompt, { count: k, max: a.maxChain, silence: durationText(now - userAt),
-        now: nowText(cfg), field: a.field, value, name: this.name });
-      return this.trigger("anxiety", conv.conversationId, text, st, last.messageId, cfg, `焦虑值 ${value} → 第 ${k} 次追发`);
+        now: nowText(cfg), field: a.field, value: eff, name: this.name })
+        + (eff > value ? `\n（你的${a.field}因为一直等不到回复，已经涨到 ${eff} 了，回复开头的${a.field}不要低于它。）` : "");
+      st.effAnxiety = eff;
+      return this.trigger("anxiety", conv.conversationId, text, st, last.messageId, cfg,
+        `焦虑值 ${value}${eff !== value ? ` → 涨到 ${eff}` : ""} → 第 ${k} 次追发`);
     }
 
     // 2) 主动找你（焦虑追发不再进行时才考虑）

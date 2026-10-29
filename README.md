@@ -54,6 +54,8 @@ Aru 里标题带「微信」的主动约定，触发后也会发到微信。默�
 | `anxiety.threshold` | 低于这个值不追发 | 50 |
 | `anxiety.minDelaySec` / `maxDelaySec` | 焦虑 100 / 阈值时等几秒 | 15 / 180 |
 | `anxiety.maxChain` | 最多连续追发几次 | 10 |
+| `anxiety.risePerMinute` | 你不说话时焦虑值每分钟自动上涨几点；协作者再淡定，等久了也会追发（0 = 关） | 1 |
+| `anxiety.stepPerFollowUp` | 每追发一次焦虑值至少再涨几点，越追越急（0 = 完全听协作者自己的） | 10 |
 | `idle.minMinutes` / `maxMinutes` | 多久没说话后主动找（随机，最少 1 分钟） | 180 / 300 |
 | `idle.maxConsecutive` | 最多连续主动找几次 | 3 |
 | `quietHours.start` / `end` | 睡眠免打扰 | 23:00 / 07:00 |

@@ -69,6 +69,12 @@ export function settingsPageHTML(baseline) {
         <div class="hint">焦虑值 = 阈值 时等这么久</div></div>
       <div class="row"><label>最多连续追发 <span class="val" data-show="anxiety.maxChain" data-unit="次"></span></label>
         <input type="range" min="1" max="20" step="1" data-k="anxiety.maxChain"></div>
+      <div class="row"><label>不说话时每分钟自动上涨 <span class="val" data-show="anxiety.risePerMinute" data-unit=" 点"></span></label>
+        <input type="range" min="0" max="10" step="0.5" data-k="anxiety.risePerMinute">
+        <div class="hint">你越久不回，他越焦虑；就算他一开始很淡定，等久了也会追发。0 = 关闭</div></div>
+      <div class="row"><label>每次追发后至少再涨 <span class="val" data-show="anxiety.stepPerFollowUp" data-unit=" 点"></span></label>
+        <input type="range" min="0" max="30" step="1" data-k="anxiety.stepPerFollowUp">
+        <div class="hint">追得越多越急。0 = 完全听他自己给的焦虑值</div></div>
       <details class="row"><summary>追发提示词（高级）</summary>
         <div class="hint">可用变量：{{count}} 第几次 · {{silence}} 多久没说话 · {{now}} 现在时间 · {{value}} 上一条焦虑值 · {{name}} 名字</div>
         <textarea data-k="anxiety.prompt" data-lines></textarea>
@@ -134,7 +140,8 @@ function render() {
   const fmt = (s) => s >= 120 ? Math.round(s / 60) + " 分钟" : s + " 秒";
   document.getElementById("formula").innerHTML = "焦虑值 <b>" + a.threshold + "</b> → 等 " + fmt(a.maxDelaySec)
     + " ｜ <b>" + mid + "</b> → 等 " + fmt(delay(mid)) + " ｜ <b>100</b> → 等 " + fmt(a.minDelaySec)
-    + "<br>低于 " + a.threshold + " 不追发；你一回消息就停。";
+    + "<br>低于 " + a.threshold + " 不追发；你一回消息就停。"
+    + (Number(a.risePerMinute) > 0 ? "<br>你不说话时每分钟 +" + a.risePerMinute + "：焦虑值 20 的他大约 " + fmt(Math.max(0, Math.round((a.threshold - 20) / a.risePerMinute * 60))) + " 后会开始追发。" : "");
 }
 
 document.addEventListener("input", (e) => {
