@@ -96,6 +96,8 @@ export function settingsPageHTML(baseline) {
     <div class="head"><div class="icon">🔔</div><h2>通知</h2></div>
     <div class="row"><div class="lbl">同时推送到手机 Aru App <label class="switch"><input type="checkbox" data-k="delivery.phoneNotify"><span></span></label></div>
       <div class="hint">关掉后只在微信里收到（需要装了微信桥）；对话记录仍会留在 Aru 里</div></div>
+    <div class="row"><div class="lbl">跟着我最后说话的地方提醒 <label class="switch"><input type="checkbox" data-k="delivery.followChannel"><span></span></label></div>
+      <div class="hint">开启后：你最后在 App 里聊 → 追发推送到 App、不发微信；最后在微信里聊 → 只发微信。优先于上面的开关</div></div>
   </section>
 
   <section>

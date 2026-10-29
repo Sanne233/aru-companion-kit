@@ -36,6 +36,8 @@ const POLL_MS = 1500;      // 等待 Ke 回复时的轮询间隔
 const NUDGE_AFTER_MS = 45_000;
 const PROACTIVE_POLL_MS = 4_000;   // 检查主动消息的间隔
 const PROACTIVE_TAG = process.env.ARU_WECHAT_TAG || "微信"; // 主动约定标题含这个词才转发到微信
+// 主动消息发到哪：lastChannel = 你最后一句在微信里说的才转发（在 App 里聊时不打扰微信）；always = 总是转发
+const FORWARD_MODE = process.env.ARU_WECHAT_FORWARD === "always" ? "always" : "lastChannel";
 
 const DECISIONS = [
   { decision: "allowSession", words: ["都允许", "全部允许", "一直允许", "总是允许", "本次对话都允许", "以后都允许"] },
@@ -282,7 +284,8 @@ class Bridge {
     if (!this.aru) die("还没和 Aru 配对，请先运行：node aru-wechat.mjs pair");
     if (!this.account) die("还没绑定微信，请先运行：node aru-wechat.mjs login");
     this.state = { syncBuf: "", contextToken: "", conversationId: null, pendingApproval: null,
-      waitingTurnId: null, seen: [], delivered: [], proactiveSince: Date.now(), ...readJSON(FILES.state, {}) };
+      waitingTurnId: null, seen: [], delivered: [], wxUserIds: [], proactiveSince: Date.now(), ...readJSON(FILES.state, {}) };
+    this.state.wxUserIds ??= [];
     this.state.delivered ??= [];
     this.state.proactiveSince ??= Date.now();
     this.queue = [];
@@ -414,6 +417,10 @@ class Bridge {
       if (!found) { log(`⚠️ 没找到主动消息「${rule.title}」的内容`); continue; }
       if (this.state.delivered.includes(found.turnId)) continue; // 已在微信对话里发过
       this.markDelivered(found.turnId); this.save();
+      if (FORWARD_MODE === "lastChannel" && found.lastUserId && !this.state.wxUserIds.includes(found.lastUserId)) {
+        log(`📱 主动消息「${rule.title}」：你最近在 App 里聊，这条只留在 App，不发微信`);
+        continue;
+      }
       if (!this.state.contextToken) {
         log(`⚠️ 主动消息「${rule.title}」没法发到微信：还没在微信里给机器人发过消息`);
         continue;
@@ -435,9 +442,11 @@ class Bridge {
         .sort((a, b) => Math.abs(a.at - rule.lastAttemptAt) - Math.abs(b.at - rule.lastAttemptAt))[0];
       if (!accepted) continue;
       const full = await aruFetch(this.aru, "GET", `${base}/conversations/${conv.conversationId}`);
-      const reply = (full.messages ?? []).find((m) => m.messageId === accepted.payload.assistantMessageId);
-      const text = String(reply?.content ?? "").trim();
-      if (text) return { turnId: accepted.payload.turnId, text };
+      const msgs = full.messages ?? [];
+      const idx = msgs.findIndex((m) => m.messageId === accepted.payload.assistantMessageId);
+      const text = String(msgs[idx]?.content ?? "").trim();
+      const lastUser = idx > 0 ? [...msgs.slice(0, idx)].reverse().find((m) => m.role === "user") : null;
+      if (text) return { turnId: accepted.payload.turnId, text, lastUserId: lastUser?.messageId ?? null };
     }
     return null;
   }
@@ -513,6 +522,9 @@ class Bridge {
         sent = await aruFetch(this.aru, "POST", this.convPath("/messages"), { clientRequestId, text });
       } else throw e;
     }
+    // 记下哪些话是从微信发的：主动消息据此判断你最后在哪个渠道
+    const uid = sent?.activeTurn?.userMessageId;
+    if (uid) { this.state.wxUserIds = [...this.state.wxUserIds, uid].slice(-500); this.save(); }
     void this.typing(1);
     await this.waitTurn(sent.activeTurn.turnId);
   }

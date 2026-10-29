@@ -73,6 +73,7 @@ const DEFAULT_CONFIG = {
   },
   delivery: {
     phoneNotify: true,      // 触发时同时推送通知到手机 Aru App（只想收微信就关掉）
+    followChannel: true,    // 装了微信桥时：你最后在 App 里说话 → 推到 App；最后在微信里说话 → 只走微信
   },
   timeZone: "",             // 留空用电脑时区
 };
@@ -271,6 +272,14 @@ class Companion {
     await aruFetch(this.aru, "POST", `${this.base}/initiative/rules/${ruleId}/run`, { expectedRevision: init.revision });
   }
 
+  // 手机通知开不开：跟着你最后说话的渠道走（读微信桥记下的「哪些话来自微信」）
+  notifyFor(cfg, lastUserId) {
+    if (!cfg.delivery.followChannel) return cfg.delivery.phoneNotify;
+    const wx = readJSON(join(process.env.ARU_WECHAT_HOME || join(homedir(), ".aru-wechat"), "state.json"));
+    if (!wx) return cfg.delivery.phoneNotify; // 没装微信桥
+    return !(wx.wxUserIds ?? []).includes(lastUserId);
+  }
+
   async conversation(meta) {
     const hit = this.cache.get(meta.conversationId);
     if (hit && hit.updatedAt === meta.updatedAt) return hit.data;
@@ -337,7 +346,7 @@ class Companion {
 
   async trigger(kind, conversationId, text, st, forMessageId, cfg, note) {
     try {
-      await this.fire(kind, conversationId, text, cfg.delivery.phoneNotify);
+      await this.fire(kind, conversationId, text, this.notifyFor(cfg, st.lastUserId));
       st[kind] += 1; st.firedFor = forMessageId; this.save();
       log(`💬 ${note}`);
     } catch (e) {
