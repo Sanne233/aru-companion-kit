@@ -16,9 +16,9 @@ if [ -z "$ARU_FUSION_NODE" ] || [ ! -x "$ARU_FUSION_NODE" ]; then
   exit 1
 fi
 echo "将连接本机 Aru，创建融合版独立配对、两个页面和开机服务。"
-echo "不会修改鼠鼠的人设或历史；请保留当前文件夹，服务需要其中的代码。"
+echo "不会修改协作者的人设或历史；请保留当前文件夹，服务需要其中的代码。"
 echo "如果融合版服务已存在，将重启以加载本文件夹中的更新。"
-"$ARU_FUSION_NODE" companion/aru-companion.mjs connect --name '小助理—鼠鼠' --restart "$@"
+"$ARU_FUSION_NODE" companion/aru-companion.mjs connect --restart "$@"
 ARU_FUSION_RESULT=$?
 if [ "$ARU_FUSION_RESULT" -ne 0 ]; then
   echo "连接未完成，以上是具体原因。原版配置未被覆盖。"

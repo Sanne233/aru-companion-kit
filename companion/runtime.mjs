@@ -29,7 +29,7 @@ export class FusionRuntime {
     this.secrets = (memory ? null : readJSON(join(directory, 'secrets.json'))) || { adminToken: randomBytes(32).toString('hex'), devices: {} };
     this.persistSecrets();
     this.settlement = settlement; this.log = log; this.queue = []; this.queued = new Set(); this.cache = new Map(); this.worker = null; this.running = false;
-    this.status = { mode: demo ? 'demo' : observeOnly ? 'observe' : 'live', hostConnected: false, lastError: '', lastScanAt: null, contextAdapter: '外部变量 /api/context（需在 Aru 中接入）' };
+    this.status = { mode: demo ? 'demo' : observeOnly ? 'observe' : 'live', collaboratorName: aru?.credentials?.collaboratorName || (demo ? '演示协作者' : ''), hostConnected: false, lastError: '', lastScanAt: null, contextAdapter: '外部变量 /api/context（需在 Aru 中接入）' };
     this.lastCheckpoint = this.clock(); this.lastPageRead = 0; this.lastPagePublish = 0; this.ready = false; this.tickPromise = null;
   }
   snapshot() {

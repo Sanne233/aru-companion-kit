@@ -77,7 +77,7 @@ export async function connectLocal({ home, name, restart = false, log = console.
   }
   if (!result) throw new Error('服务已申请启动，但尚未验证到 Host 页面与状态同步。请查看 ' + join(home, 'service.log') + '；不要反复配对。');
   log('连接成功：' + target.displayName + ' 的心智面板、设置页和原生主动约定已核对。');
-  if (!result.hasConversation) log('鼠鼠还没有对话。请在 Aru 里聊一轮，随后面板会产生第一条心情记录。');
+  if (!result.hasConversation) log(target.displayName + '还没有对话。请在 Aru 里聊一轮，随后面板会产生第一条心情记录。');
   if (!result.settlementModelConfigured) log('小模型尚未配置密钥，目前使用确定性规则结算；可在本机设置页单独配置。不会读取 Aru 钥匙串。');
   log('开机启动已启用。数据目录：' + home);
   log('面板：' + result.url + '（Aru 内的两个页面也可直接打开）');

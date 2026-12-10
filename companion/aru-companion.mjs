@@ -10,6 +10,7 @@ import { DemoHost } from './demo-host.mjs';
 import { startServer } from './http-server.mjs';
 import { importLegacy } from './migration.mjs';
 import { connectLocal } from './connect-local.mjs';
+import { assertBindingReady, switchCollaborator } from './collaborator-binding.mjs';
 import { findAruHost, requestPairingLink, hostBaseUrl, installService, uninstallService, restartService, openFile, serviceRunning } from './platform.mjs';
 
 export const SERVICE_NAME = 'aru-companion-fusion';
@@ -18,6 +19,7 @@ function arg(name) { const i = process.argv.indexOf('--' + name); return i >= 0 
 const flag = name => process.argv.includes('--' + name);
 const directory = () => resolve(arg('home') || process.env.ARU_COMPANION_HOME || join(homedir(), '.aru-companion-fusion'));
 export async function startCompanion({ home = directory(), demo = false, observeOnly = false, port, open = false } = {}) {
+  if (!demo) assertBindingReady(home);
   if (!demo && !observeOnly && serviceRunning('aru-companion')) throw new Error('原版情绪伴侣服务仍在运行。先用 run --observe-only 只读试用；正式切换前请自行停止原版，融合版不会代你停止。');
   const release = acquireLock(home);
   let runtime, web;
@@ -89,6 +91,12 @@ async function main() {
     process.once('SIGINT', close); process.once('SIGTERM', close); return;
   }
   if (command === 'pair') return pair();
+  if (command === 'switch') {
+    const result = await switchCollaborator({ home: directory(), name: arg('name') });
+    console.log(result.changed ? '已切换到「' + result.name + '」，' + (result.restored ? '恢复该角色独立情绪存档。' : '建立新的独立情绪状态。') : '当前已经绑定「' + result.name + '」。');
+    console.log('Aru 配对凭证和管理口令保持不变；原角色的情绪数据已保留。');
+    return;
+  }
   if (command === 'connect') return connectLocal({ home: directory(), name: arg('name'), restart: flag('restart') });
   if (command === 'import-legacy') {
     const result = await importLegacy(resolve(arg('from') || join(homedir(), '.aru-companion')), directory(), { dryRun: flag('dry-run'), readPage: !flag('offline') });
@@ -119,7 +127,7 @@ async function main() {
     if (!ok) process.exitCode = 1;
     return;
   }
-  console.log('用法：node companion/aru-companion.mjs <demo|run|connect|pair|import-legacy|status|config|persona|install-service|uninstall-service|restart> [--home 路径]\\n先体验：node companion/aru-companion.mjs demo --open');
+  console.log('用法：node companion/aru-companion.mjs <demo|run|connect|switch|pair|import-legacy|status|config|persona|install-service|uninstall-service|restart> [--home 路径]\\n先体验：node companion/aru-companion.mjs demo --open');
   if (command) process.exitCode = 1;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(e => { console.error('融合伴侣：' + e.message); process.exitCode = 1; });

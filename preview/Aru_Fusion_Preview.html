@@ -850,7 +850,7 @@ function triggerInstructions(pending, state, cfg, now) {
     $('#login').hidden = true; $('#content').hidden = false;
     const demoNotice = $('#demoNotice'); if (demoNotice) demoNotice.hidden = !snapshot.demo;
     const connection = $('#connection');
-    if (connection) { connection.textContent = snapshot.config.simulation.paused ? '已暂停' : snapshot.demo ? '演示中' : snapshot.status.hostConnected ? 'Aru 已连接' : '等待 Aru'; connection.className = snapshot.status.hostConnected || snapshot.demo ? 'pill' : 'pill warn'; }
+    if (connection) { const label = snapshot.config.simulation.paused ? '已暂停' : snapshot.demo ? '演示中' : snapshot.status.hostConnected ? 'Aru 已连接' : '等待 Aru'; connection.textContent = (snapshot.status.collaboratorName ? snapshot.status.collaboratorName + ' · ' : '') + label; connection.className = snapshot.status.hostConnected || snapshot.demo ? 'pill' : 'pill warn'; }
     const cfg = JSON.stringify(snapshot.config);
     if (!dirty && cfg !== lastConfig) { draft = structuredClone(snapshot.config); lastConfig = cfg; if (view === 'settings') buildForm(); }
     if (view === 'heart') {
