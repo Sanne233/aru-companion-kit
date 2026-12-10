@@ -9,7 +9,7 @@ test('self-contained preview parses and exercises the same engine without a serv
   const context = vm.createContext({ window: {}, localStorage: { getItem: () => null, setItem: () => {} }, structuredClone, Date, Math, Intl, URL, Set, Map });
   vm.runInContext(scripts[0][1], context);
   const api = context.window.aruOfflineAPI, initial = await api('/api/state');
-  assert.equal(initial.demo, true); assert.equal(Object.keys(initial.drives).length, 11); assert.equal(initial.journal.length, 1);
+  assert.equal(initial.demo, true); assert.equal(Object.keys(initial.drives).length, 5); assert.equal(initial.journal.length, 1);
   const result = await api('/api/demo/message', 'POST', { user: '我去小红书查资料' });
   assert.equal(result.snapshot.journal.length, 2); assert.equal(result.snapshot.phone.exemptions.length, 1);
   const paused = await api('/api/action', 'POST', { kind: 'pause', paused: true }); assert.equal(paused.config.simulation.paused, true);

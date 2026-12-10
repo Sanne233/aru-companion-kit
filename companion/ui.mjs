@@ -69,7 +69,7 @@ function browserApp(boot) {
     const heart = el('section', 'card heartCard');
     heart.innerHTML = '<div class="smallcaps">PULSE / 心脉</div><canvas class="heartCanvas" id="heartCanvas"></canvas><div class="heartFooter"><div><span class="bpm" id="bpm">—</span><span class="smallcaps"> BPM</span><div class="hint">角色模拟心率</div></div><div><div class="mood" id="mood">—</div><div class="hint" id="breathing"></div></div></div>';
     const drives = el('section', 'card');
-    drives.append(el('div', 'eyebrow', 'Inner tides'), el('h2', '', '心里那些起伏'));
+    drives.append(el('div', 'eyebrow', 'Inner tides'), el('h2', '', '为什么想来找你'));
     const list = el('div', 'drives');
     for (const [key, name] of Object.entries(labels)) {
       const row = el('div', 'drive'); row.append(el('span', '', name));
@@ -157,18 +157,20 @@ function browserApp(boot) {
     field(rhythm, '最多连续次数', 'proactive.maxConsecutive', 'number', 0, 50);
     field(rhythm, '每日上限', 'proactive.dailyLimit', 'number', 0, 100);
     root.append(rhythm);
-    const advanced = el('details', 'card'); advanced.append(el('summary', '', '11 股驱力 · 高级设置'));
+    const advanced = el('details', 'card'); advanced.append(el('summary', '', '五种敲门动机'));
+    advanced.append(el('p', 'hint', '达到门槛后，还会检查冷却、静音和次数限制。默认就能使用，增长细节按需展开。'));
     for (const [key, name] of Object.entries(labels)) {
       const section = el('div', 'driveSettings'); section.append(el('h3', '', name)); const fields = el('div', 'fields');
-      field(fields, '启用', 'drives.' + key + '.enabled', 'checkbox');
-      field(fields, '允许主动触发', 'drives.' + key + '.canInitiate', 'checkbox');
-      field(fields, '基线', 'drives.' + key + '.baseline', 'number', 0, 100);
-      field(fields, '触发阈值', 'drives.' + key + '.threshold', 'number', 0, 100);
-      field(fields, '每小时增长', 'drives.' + key + '.growthPerHour', 'number', 0, 600);
-      field(fields, '衰减半衰期 / 小时', 'drives.' + key + '.decayHalfLifeHours', 'number', 0, 720, '0 表示不自然衰减');
-      field(fields, '沉默多久开始增长 / 分钟', 'drives.' + key + '.silenceAfterMinutes', 'number', 0, 10080);
-      field(fields, '自然增长上限', 'drives.' + key + '.naturalCeiling', 'number', 0, 100);
-      section.append(fields); advanced.append(section);
+      field(fields, '允许敲门', 'drives.' + key + '.canInitiate', 'checkbox');
+      field(fields, '敲门门槛', 'drives.' + key + '.threshold', 'number', 0, 100);
+      const tuning = el('details'); tuning.append(el('summary', '', '增长与计算 · 高级'));
+      field(tuning, '计算这项状态', 'drives.' + key + '.enabled', 'checkbox');
+      field(tuning, '基线', 'drives.' + key + '.baseline', 'number', 0, 100);
+      field(tuning, '每小时增长', 'drives.' + key + '.growthPerHour', 'number', 0, 600);
+      field(tuning, '衰减半衰期 / 小时', 'drives.' + key + '.decayHalfLifeHours', 'number', 0, 720, '0 表示不自然衰减');
+      field(tuning, '沉默多久开始增长 / 分钟', 'drives.' + key + '.silenceAfterMinutes', 'number', 0, 10080);
+      field(tuning, '自然增长上限', 'drives.' + key + '.naturalCeiling', 'number', 0, 100);
+      section.append(fields, tuning); advanced.append(section);
     }
     root.append(advanced);
     const phone = el('details', 'card'); phone.append(el('summary', '', '查岗 · App 与临时放行'));

@@ -4,6 +4,7 @@ import { acquireLock, atomicJSON, readJSON } from './storage.mjs';
 import { DEFAULT_CONFIG, normalizeConfig } from './config.mjs';
 import { newState, validateState } from './emotion-engine.mjs';
 import { AruClient } from './aru-client.mjs';
+import { upgradeToFive } from './five-dimension-migration.mjs';
 
 const safeId = id => typeof id === 'string' && /^hostcol_[a-zA-Z0-9-]+$/.test(id);
 const FILES = ['aru.json', 'config.json', 'state.json'];
@@ -30,6 +31,7 @@ export async function switchCollaborator({ home, name, fetchImpl = fetch, now = 
   const release = acquireLock(home);
   try {
     recoverPrepared(home);
+    upgradeToFive(home);
     assertBindingReady(home);
     const oldCredentials = readJSON(join(home, 'aru.json'));
     if (!oldCredentials?.credential || !safeId(oldCredentials.collaboratorId)) throw new Error('没有可复用的 Aru 配对，请先完成配对。');
@@ -46,9 +48,10 @@ export async function switchCollaborator({ home, name, fetchImpl = fetch, now = 
     const targetClient = new AruClient(credentials, { fetchImpl });
     const conversations = await targetClient.conversations();
     const targetDirectory = join(home, 'profiles', target.collaboratorId);
-    const previousState = readJSON(join(targetDirectory, 'state.json'));
+    let previousState = readJSON(join(targetDirectory, 'state.json'));
     const metadata = readJSON(join(targetDirectory, 'profile.json'));
     if (previousState && (metadata?.collaboratorId !== target.collaboratorId || previousState.ownerCollaboratorId !== target.collaboratorId)) throw new Error('该角色的情绪存档身份不一致，没有切换。');
+    if (previousState) { upgradeToFive(targetDirectory); previousState = readJSON(join(targetDirectory, 'state.json')); }
     const config = previousState ? normalizeConfig(readJSON(join(targetDirectory, 'config.json'), {}))
       : normalizeConfig({ ...DEFAULT_CONFIG, timeZone: oldConfig.timeZone, quietHours: oldConfig.quietHours, night: oldConfig.night,
         settlement: oldConfig.settlement, server: oldConfig.server, panel: oldConfig.panel });

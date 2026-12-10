@@ -25,9 +25,9 @@ export async function legacyPreview(sourceDir, { now = Date.now(), readPage = tr
       if (page) old = merge(old, page.settings);
     } catch { warning = '旧 Aru 页面暂不可读取；此次按本地配置导入，原页面不会被修改。'; }
   }
-  if (!old.anxiety && old.schemaVersion !== 2) throw new Error('没有识别到旧 anxiety 配置');
+  if (!old.anxiety && ![2, 3].includes(old.schemaVersion)) throw new Error('没有识别到旧 anxiety 配置');
   let cfg;
-  if (old.schemaVersion === 2 && old.drives) cfg = normalizeConfig(old);
+  if ([2, 3].includes(old.schemaVersion) && old.drives) cfg = normalizeConfig(old);
   else {
     const a = old.anxiety || {}, idle = old.idle || {};
     const c = structuredClone(DEFAULT_CONFIG);
@@ -36,11 +36,11 @@ export async function legacyPreview(sourceDir, { now = Date.now(), readPage = tr
     c.drives.possess.threshold = a.threshold ?? c.drives.possess.threshold;
     c.drives.possess.growthPerHour = typeof a.risePerMinute === 'number' ? a.risePerMinute * 60 : c.drives.possess.growthPerHour;
     c.drives.possess.silenceAfterMinutes = 0;
-    c.drives.boredom.canInitiate = idle.enabled !== false;
+    c.drives.share.canInitiate = idle.enabled !== false;
     if (typeof idle.minMinutes === 'number' && typeof idle.maxMinutes === 'number') {
       const target = Math.max(1, (idle.minMinutes + idle.maxMinutes) / 2);
-      c.drives.boredom.silenceAfterMinutes = Math.max(0, target / 2);
-      c.drives.boredom.growthPerHour = (c.drives.boredom.threshold - c.drives.boredom.baseline) / (target / 2) * 60;
+      c.drives.share.silenceAfterMinutes = Math.max(0, target / 2);
+      c.drives.share.growthPerHour = (c.drives.share.threshold - c.drives.share.baseline) / (target / 2) * 60;
     }
     const caps = [a.enabled !== false ? a.maxChain : null, idle.enabled !== false ? idle.maxConsecutive : null].filter(n => typeof n === 'number' && n >= 0);
     if (caps.length) c.proactive.maxConsecutive = Math.min(...caps);

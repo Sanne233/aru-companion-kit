@@ -11,6 +11,7 @@ import { phoneDecision } from './phone-policy.mjs';
 import { contextSummary } from './context-summary.mjs';
 import { computePulse } from './pulse.mjs';
 import { diagnoseModel } from './model-diagnostics.mjs';
+import { upgradeToFive } from './five-dimension-migration.mjs';
 import { settingsPageHTML, heartPageHTML } from './settings-page.mjs';
 
 class MemoryStore {
@@ -24,6 +25,7 @@ export class FusionRuntime {
     if (memory && !demo) throw new Error('内存运行只适用于演示模式');
     this.memory = memory; this.observeOnly = observeOnly;
     this.directory = directory; this.aru = aru; this.demo = demo; this.baseClock = clock; this.offset = 0; this.clock = () => this.baseClock() + this.offset;
+    if (!memory) upgradeToFive(directory);
     this.cfg = normalizeConfig(memory ? {} : readJSON(join(directory, 'config.json'), {}));
     if (!memory) atomicJSON(join(directory, 'config.json'), this.cfg);
     this.store = memory ? new MemoryStore(newState(this.cfg, this.clock())) : new StateStore(join(directory, 'state.json'), () => newState(this.cfg, this.clock()), validateState);
@@ -199,7 +201,7 @@ export class FusionRuntime {
     const snap = this.snapshot();
     for (const id of Object.values(this.store.read().surfaces)) {
       await this.aru.surfaceState(id, previous => ({
-        ...previous, schemaVersion: 2, telemetry: snap,
+        ...previous, schemaVersion: 3, telemetry: snap,
         // Never replace a phone save that this process has not applied yet.
         settings: Number(previous.savedAt) > this.store.read().pageSavedAt ? previous.settings : publicConfig(this.cfg),
         savedAt: Math.max(Number(previous.savedAt) || 0, this.store.read().pageSavedAt),

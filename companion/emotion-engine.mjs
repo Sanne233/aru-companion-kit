@@ -15,7 +15,7 @@ export function inTimeRange(now, range, zone) {
 export const inQuietHours = (cfg, now = Date.now()) => cfg.quietHours.enabled && inTimeRange(now, cfg.quietHours, cfg.timeZone);
 export function newState(cfg, now = Date.now()) {
   return {
-    schemaVersion: 2, revision: 0, epoch: 0, since: now, anchorAt: now, silenceSince: now,
+    schemaVersion: 3, revision: 0, epoch: 0, since: now, anchorAt: now, silenceSince: now,
     drives: Object.fromEntries(DRIVE_KEYS.map(k => [k, cfg.drives[k].baseline])),
     emotion: { valence: 55, arousal: 30, label: '平静', cause: '', since: now },
     axes: { security: 60, confidence: 60, mood: 55 }, ferment: {}, reliefUntil: {},
@@ -26,7 +26,18 @@ export function newState(cfg, now = Date.now()) {
   };
 }
 export function validateState(state) {
-  if (state?.schemaVersion !== 2 || !state.drives || !state.delivery || !Array.isArray(state.journal)) throw new Error('状态文件格式不兼容；请先使用 import-legacy 或备份检查');
+  if (![2, 3].includes(state?.schemaVersion) || !state.drives || !state.delivery || !Array.isArray(state.journal)) throw new Error('状态文件格式不兼容；请先使用 import-legacy 或备份检查');
+  if (state.schemaVersion === 2) {
+    state = structuredClone(state);
+    const keep = value => Object.fromEntries(DRIVE_KEYS.filter(k => Object.hasOwn(value || {}, k)).map(k => [k, value[k]]));
+    state.drives = keep(state.drives); state.ferment = keep(state.ferment); state.reliefUntil = keep(state.reliefUntil);
+    if (state.lastSettlement) {
+      state.lastSettlement.delta = keep(state.lastSettlement.delta);
+      if (!DRIVE_KEYS.includes(state.lastSettlement.dominant)) state.lastSettlement.dominant = DRIVE_KEYS.slice().sort((a, b) => state.drives[b] - state.drives[a])[0];
+    }
+    state.schemaVersion = 3;
+  }
+  if (Object.keys(state.drives).length !== DRIVE_KEYS.length) throw new Error('当前状态必须只有五种敲门动机。');
   for (const k of DRIVE_KEYS) {
     if (typeof state.drives[k] !== 'number' || !Number.isFinite(state.drives[k])) throw new Error('状态维度损坏：' + k);
     state.drives[k] = clamp(state.drives[k]);

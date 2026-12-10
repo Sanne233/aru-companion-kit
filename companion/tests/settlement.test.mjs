@@ -7,9 +7,9 @@ import { DRIVE_KEYS } from '../dimensions.mjs';
 import { T0 } from './helpers.mjs';
 import { diagnoseModel } from '../model-diagnostics.mjs';
 const event = { id: 'r1', user: '我去小红书查资料，晚点回来', assistant: '好', recent: [{ role: 'user', content: '你好' }] };
-test('fallback is deterministic and ordinary work does not create jealousy or desire', () => {
+test('fallback is deterministic and ordinary work does not create conflict or extra dimensions', () => {
   const cfg = normalizeConfig({}), a = fallbackSettlement(event, cfg), b = fallbackSettlement(event, cfg);
-  assert.deepEqual(a, b); assert.equal(a.delta.libido, 0); assert.ok(a.delta.favored <= 0); assert.equal(a.interaction, 'task_progress');
+  assert.deepEqual(a, b); assert.deepEqual(Object.keys(a.delta), DRIVE_KEYS); assert.equal(a.delta.anger, 0); assert.equal(a.interaction, 'task_progress');
   assert.equal(reportExemption(event.user, cfg, T0).app, '小红书'); assert.equal(reportExemption('我打开抖音玩玩', cfg, T0), null);
 });
 test('normal goodbye is not conflict; explicit anger and reconciliation have bounded effects', () => {
@@ -20,10 +20,11 @@ test('normal goodbye is not conflict; explicit anger and reconciliation have bou
 });
 test('strict validation rejects partial, unknown and string-valued deltas', () => {
   const cfg = normalizeConfig({}), good = fallbackSettlement(event, cfg); delete good.source; delete good.fallbackReason;
-  assert.equal(Object.keys(validateSettlement(good, cfg).delta).length, 11);
+  assert.equal(Object.keys(validateSettlement(good, cfg).delta).length, 5);
   const missing = structuredClone(good); delete missing.delta.anger; assert.throws(() => validateSettlement(missing, cfg));
   const string = structuredClone(good); string.delta.anger = '30'; assert.throws(() => validateSettlement(string, cfg));
   const extra = structuredClone(good); extra.hack = true; assert.throws(() => validateSettlement(extra, cfg));
+  const legacy = structuredClone(good); legacy.delta.libido = 1; assert.throws(() => validateSettlement(legacy, cfg));
   const large = structuredClone(good); large.delta.anger = 900; assert.equal(validateSettlement(large, cfg).delta.anger, 15);
 });
 test('model request requires structured JSON and never retries as free-form text', async () => {

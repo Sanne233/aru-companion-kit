@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { DIMENSIONS, DRIVE_KEYS, clamp } from './dimensions.mjs';
 
-export const VERSION = '0.1.0-preview';
+export const VERSION = '0.2.0-preview';
 export const DEFAULT_CONFIG = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   timeZone: 'Asia/Shanghai',
   drives: Object.fromEntries(DRIVE_KEYS.map(k => [k, { ...DIMENSIONS[k], enabled: true }])),
   simulation: { paused: false, checkpointMinutes: 15, fermentPerHour: 2, fermentMinutes: 60, fermentMax: 5 },

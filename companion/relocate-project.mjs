@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { homedir } from 'node:os';
 import { atomicJSON, atomicText, readJSON } from './storage.mjs';
 
-function manifest(root) {
+export function projectManifest(root) {
   const files = {};
   function visit(directory) {
     for (const entry of readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -21,8 +21,8 @@ function manifest(root) {
   }
   visit(root); return files;
 }
-function assertCopy(source, destination) {
-  const before = manifest(source), after = manifest(destination);
+export function assertProjectCopy(source, destination) {
+  const before = projectManifest(source), after = projectManifest(destination);
   if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('迁移副本校验失败，后台仍使用原位置。');
   return Object.keys(before).length;
 }
@@ -45,7 +45,7 @@ export async function relocateProject({ source, destination, home, service, copy
   let fileCount;
   try {
     copy(source, stage, { recursive: true, force: false, errorOnExist: true, preserveTimestamps: true, verbatimSymlinks: true });
-    fileCount = assertCopy(source, stage);
+    fileCount = assertProjectCopy(source, stage);
     renameSync(stage, destination);
   } catch (error) { if (existsSync(stage)) rmSync(stage, { recursive: true, force: true }); throw error; }
   log('项目和 Git 记录已复制并校验：' + destination);

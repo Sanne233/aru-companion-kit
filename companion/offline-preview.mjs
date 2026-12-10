@@ -10,7 +10,10 @@ function offlineTransport() {
   const now = () => Date.now() + offset;
   try {
     const saved = JSON.parse(localStorage.getItem('aruFusionOfflineV1') || 'null');
-    if (saved?.state?.schemaVersion === 2) { state = validateState(saved.state); cfg = normalizeConfig(saved.config); offset = saved.offset || 0; }
+    if ([2, 3].includes(saved?.state?.schemaVersion)) {
+      if (saved.state.schemaVersion === 2 && !localStorage.getItem('aruFusionOfflineV2Backup')) localStorage.setItem('aruFusionOfflineV2Backup', JSON.stringify(saved));
+      state = validateState(saved.state); cfg = normalizeConfig(saved.config); offset = saved.offset || 0;
+    }
   } catch {}
   state ||= newState(cfg, now());
   function save() { try { localStorage.setItem('aruFusionOfflineV1', JSON.stringify({ state, config: cfg, offset })); } catch {} }

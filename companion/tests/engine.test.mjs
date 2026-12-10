@@ -21,14 +21,14 @@ test('time projection is stable across checkpoints, including a night boundary',
   for (let t = start + 7 * 60000; t < end; t += 7 * 60000) partitioned = projectState(partitioned, cfg, t);
   partitioned = projectState(partitioned, cfg, end);
   for (const k of DRIVE_KEYS) assert.ok(Math.abs(once.drives[k] - partitioned.drives[k]) < .03, k);
-  assert.ok(once.drives.possess > 25); assert.ok(once.drives.boredom > 15);
+  assert.ok(once.drives.possess > 25); assert.ok(once.drives.share > 20);
 });
-test('negative drives do not appear from silence; libido decays; disabled drives freeze', () => {
-  const { cfg, state } = base({ drives: { curiosity: { enabled: false } } });
-  state.drives.libido = 80; state.drives.curiosity = 44;
+test('negative motives do not appear from silence and disabled motives freeze', () => {
+  const { cfg, state } = base({ drives: { share: { enabled: false } } });
+  state.drives.share = 44;
   const st = projectState(state, cfg, T0 + 6 * 3600000);
-  assert.equal(st.drives.anger, 0); assert.equal(st.drives.grieve, 0); assert.equal(st.drives.favored, 0);
-  assert.ok(st.drives.libido < 21); assert.equal(st.drives.curiosity, 44);
+  assert.equal(st.drives.anger, 0); assert.equal(st.drives.grieve, 0);
+  assert.equal(st.drives.share, 44);
 });
 test('fermentation has an absolute end and bounded ceiling, followed by recovery', () => {
   const { cfg, state } = base({ drives: { anger: { decayHalfLifeHours: 0 } } });
@@ -48,10 +48,10 @@ test('quiet hours cross midnight while state can continue accumulating', () => {
   assert.equal(inQuietHours(cfg, Date.parse('2026-12-10T23:00:00Z')), false);
   assert.ok(projectState(state, cfg, T0 + 12 * 3600000).drives.possess > state.drives.possess);
 });
-test('one candidate handles simultaneous thresholds; libido cannot trigger by default', () => {
+test('one candidate handles simultaneous thresholds and retired dimensions cannot trigger', () => {
   const { cfg, state } = base({ quietHours: { enabled: false } }); for (const k of DRIVE_KEYS) state.drives[k] = 0;
   state.drives.libido = 100; assert.equal(pickCandidate(state, cfg, T0).allowed, false);
-  state.drives.possess = 90; state.drives.boredom = 80;
+  state.drives.possess = 90; state.drives.share = 80;
   const pick = pickCandidate(state, cfg, T0); assert.equal(pick.allowed, true); assert.equal(pick.candidate.key, 'possess');
   reserveTrigger(state, pick.candidate, cfg, T0); assert.equal(pickCandidate(state, cfg, T0).allowed, false);
   acceptTrigger(state, cfg, T0); acceptTrigger(state, cfg, T0);

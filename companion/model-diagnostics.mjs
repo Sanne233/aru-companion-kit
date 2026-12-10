@@ -23,7 +23,7 @@ export async function diagnoseModel(config, { settle = settleEmotion } = {}) {
   return { ok: ok && differentiated, model: cfg.settlement.model, at, results,
     message: !ok ? results.find(r => r.source !== 'model')?.error || '结算测试失败'
       : !differentiated ? '模型已连接，但两种情境未产生不同变化，请检查模型表现'
-      : '模型结算通过：亲昵与冲突分别返回不同的 11 维变化。' };
+      : '模型结算通过：亲昵与冲突分别返回不同的五维变化。' };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
