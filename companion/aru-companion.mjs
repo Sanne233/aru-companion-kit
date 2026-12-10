@@ -9,6 +9,7 @@ import { AruClient } from './aru-client.mjs';
 import { DemoHost } from './demo-host.mjs';
 import { startServer } from './http-server.mjs';
 import { importLegacy } from './migration.mjs';
+import { connectLocal } from './connect-local.mjs';
 import { findAruHost, requestPairingLink, hostBaseUrl, installService, uninstallService, restartService, openFile, serviceRunning } from './platform.mjs';
 
 export const SERVICE_NAME = 'aru-companion-fusion';
@@ -88,6 +89,7 @@ async function main() {
     process.once('SIGINT', close); process.once('SIGTERM', close); return;
   }
   if (command === 'pair') return pair();
+  if (command === 'connect') return connectLocal({ home: directory(), name: arg('name') });
   if (command === 'import-legacy') {
     const result = await importLegacy(resolve(arg('from') || join(homedir(), '.aru-companion')), directory(), { dryRun: flag('dry-run'), readPage: !flag('offline') });
     console.log(JSON.stringify(result, null, 2)); return;
@@ -112,7 +114,7 @@ async function main() {
   }
   if (command === 'uninstall-service') { uninstallService(SERVICE_NAME); console.log('已停止融合版服务；数据和原版服务保留。'); return; }
   if (command === 'restart') { console.log(restartService(SERVICE_NAME) ? '已重启融合版服务。' : '未找到融合版服务。'); return; }
-  console.log('用法：node companion/aru-companion.mjs <demo|run|pair|import-legacy|status|config|persona|install-service|uninstall-service|restart> [--home 路径]\\n先体验：node companion/aru-companion.mjs demo --open');
+  console.log('用法：node companion/aru-companion.mjs <demo|run|connect|pair|import-legacy|status|config|persona|install-service|uninstall-service|restart> [--home 路径]\\n先体验：node companion/aru-companion.mjs demo --open');
   if (command) process.exitCode = 1;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(e => { console.error('融合伴侣：' + e.message); process.exitCode = 1; });

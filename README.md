@@ -27,6 +27,8 @@ macOS 也可双击 **Start_Demo.command**；Windows 可双击 **Start_Demo.bat**
 
 ## 接入自己的 Aru：先观察
 
+本机的“小助理—鼠鼠”可双击 **Connect_Aru.command** 正式连接。它使用 Aru 自带的 Node，自动完成独立配对、两个页面和登录启动服务，并核对实际同步结果。请保留代码文件夹；详见 [本机连接说明](docs/TRY_IT.md)。其他角色可运行 `node companion/aru-companion.mjs connect --name 角色名`。以下是手动观察步骤。
+
 已有原版配对时：
 
     node companion/aru-companion.mjs import-legacy --dry-run
