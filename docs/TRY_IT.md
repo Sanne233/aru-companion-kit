@@ -49,6 +49,12 @@ macOS 双击仓库根目录的 **Connect_Aru.command**。它优先使用 Aru Hos
 
 已有安装可运行 **Repair_Settlement.command**，先测试实际模型，保存本机 `model-diagnostics.json`，再备份设置、将结算超时调整到 30 秒并加载修复。若两组示例通过兼容格式，会保留该格式设置；失败则保留具体诊断，不声称已修好模型。密钥始终由后台读取，不写入诊断输出。
 
+## 将正式项目搬到 Aru Workspace
+
+macOS 运行 **Move_To_Aru_Workspace.command**，会把完整项目及 Git 记录复制到 `~/Aru Workspace/aru-companion-kit`，逐文件校验内容和权限，再切换后台入口并核对 Host 页面同步。目标已存在时不会覆盖；新路径运行未确认时会恢复原入口。原项目暂留作迁移备份，只有后台确认从新路径运行后才可以随旧 Codex 目录一起清理。
+
+配对、情绪状态、模型密钥和管理口令继续保存在独立的 `~/.aru-companion-fusion` 中，无须重新配对。迁移成功后，正式服务不再依赖旧 Codex 项目路径，所有修复和维护都从 Aru Workspace 的项目运行。迁移记录为本机配置目录内的 `project-relocation.json`。
+
 ## 验证记录
 
 自动测试以仓库执行 npm test 的实际输出为准；覆盖情绪、时间、手机事件、并发、原子写入、鉴权、导入和服务命令模拟。
