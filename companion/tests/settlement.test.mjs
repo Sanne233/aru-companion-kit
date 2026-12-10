@@ -5,6 +5,7 @@ import { normalizeConfig } from '../config.mjs';
 import { newState } from '../emotion-engine.mjs';
 import { DRIVE_KEYS } from '../dimensions.mjs';
 import { T0 } from './helpers.mjs';
+import { diagnoseModel } from '../model-diagnostics.mjs';
 const event = { id: 'r1', user: '我去小红书查资料，晚点回来', assistant: '好', recent: [{ role: 'user', content: '你好' }] };
 test('fallback is deterministic and ordinary work does not create jealousy or desire', () => {
   const cfg = normalizeConfig({}), a = fallbackSettlement(event, cfg), b = fallbackSettlement(event, cfg);
@@ -46,4 +47,57 @@ test('valid model deltas apply; invalid JSON and network errors fall back safely
     for (const fetchImpl of [async () => { throw new Error('offline'); }, async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'prefix {}' } }] }) })])
       assert.equal((await settleEmotion(newState(cfg), event, cfg, { fetchImpl })).source, 'fallback');
   } finally { delete process.env.ARU_TEST_KEY; }
+});
+test('JSON object mode receives the complete schema and SiliconFlow disables thinking for bounded tagging', async () => {
+  const cfg = normalizeConfig({ settlement: { baseUrl: 'https://api.siliconflow.cn/v1', model: 'test-object', responseFormat: 'json_object', apiKeyEnv: 'ARU_TEST_KEY' } });
+  process.env.ARU_TEST_KEY = 'test-only';
+  const raw = fallbackSettlement(event, cfg); delete raw.source; delete raw.fallbackReason;
+  try {
+    const result = await settleEmotion(newState(cfg), event, cfg, { fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      assert.equal(body.response_format.type, 'json_object'); assert.equal(body.enable_thinking, false);
+      for (const field of ['moodDelta', 'dominant', 'interaction', 'innerNote', 'additionalProperties']) assert.ok(body.messages[0].content.includes(field));
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(raw) }, finish_reason: 'stop' }], usage: { prompt_tokens: 600, completion_tokens: 250, total_tokens: 850 } }) };
+    } });
+    assert.equal(result.source, 'model'); assert.equal(result.usage.total_tokens, 850);
+  } finally { delete process.env.ARU_TEST_KEY; }
+});
+test('only explicit schema incompatibility retries once as validated JSON, then remembers compatibility', async () => {
+  const cfg = normalizeConfig({ settlement: { baseUrl: 'https://compat.invalid/v1', model: 'compat-only', apiKeyEnv: 'ARU_TEST_KEY' } });
+  process.env.ARU_TEST_KEY = 'test-only'; const formats = [];
+  const raw = fallbackSettlement(event, cfg); delete raw.source; delete raw.fallbackReason;
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body); formats.push(body.response_format.type);
+    if (body.response_format.type === 'json_schema') return { ok: false, status: 400, json: async () => ({ error: { message: 'response_format json_schema not supported' } }) };
+    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(raw) } }] }) };
+  };
+  try {
+    assert.equal((await settleEmotion(newState(cfg), event, cfg, { fetchImpl })).source, 'model');
+    assert.equal((await settleEmotion(newState(cfg), event, cfg, { fetchImpl })).source, 'model');
+    assert.deepEqual(formats, ['json_schema', 'json_object', 'json_object']);
+  } finally { delete process.env.ARU_TEST_KEY; }
+});
+test('safe diagnostics distinguish authentication, truncation, JSON syntax and schema failure', async () => {
+  const cfg = normalizeConfig({ settlement: { baseUrl: 'https://errors.invalid/v1', model: 'errors', apiKeyEnv: 'ARU_TEST_KEY' } });
+  process.env.ARU_TEST_KEY = 'test-only';
+  try {
+    for (const [fetchImpl, reason] of [
+      [async () => ({ ok: false, status: 401 }), /鉴权失败/],
+      [async () => ({ ok: true, json: async () => ({ choices: [{ finish_reason: 'length' }] }) }), /截断/],
+      [async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '{' } }] }) }), /有效 JSON/],
+      [async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '{}' } }] }) }), /字段不完整/],
+    ]) {
+      const result = await settleEmotion(newState(cfg), event, cfg, { fetchImpl });
+      assert.equal(result.source, 'fallback'); assert.match(result.fallbackReason, reason);
+      assert.equal(result.fallbackReason.includes('test-only'), false);
+    }
+  } finally { delete process.env.ARU_TEST_KEY; }
+});
+test('model diagnostics uses synthetic opposite situations without modifying live emotion state', async () => {
+  const events = [];
+  const result = await diagnoseModel(normalizeConfig({}), { settle: async (_state, e, cfg) => {
+    events.push(e); return { ...fallbackSettlement(e, cfg), source: 'model', responseFormatUsed: 'json_object' };
+  } });
+  assert.equal(result.ok, true); assert.equal(events.length, 2);
+  assert.equal(result.results[0].sample, 'affection'); assert.equal(result.results[1].sample, 'conflict');
 });

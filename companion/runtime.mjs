@@ -10,6 +10,7 @@ import { normalizePhoneEvent, ingestPhoneEvent, phoneSessions } from './phone-ev
 import { phoneDecision } from './phone-policy.mjs';
 import { contextSummary } from './context-summary.mjs';
 import { computePulse } from './pulse.mjs';
+import { diagnoseModel } from './model-diagnostics.mjs';
 import { settingsPageHTML, heartPageHTML } from './settings-page.mjs';
 
 class MemoryStore {
@@ -337,6 +338,11 @@ export class FusionRuntime {
     atomicText(file, key.trim());
     await this.applyConfig({ settlement: { apiKeyFile: key.trim() ? file : '' } });
     return { ok: true, configured: !!key.trim() };
+  }
+  async testModel() {
+    if (this.modelTest) return this.modelTest;
+    this.modelTest = diagnoseModel(this.cfg).finally(() => { this.modelTest = null; });
+    return this.modelTest;
   }
   async start() { this.running = true; await this.tick(); this.timer = setInterval(() => { void this.tick(); }, 3000); }
   async close() { this.running = false; clearInterval(this.timer); await this.tickPromise; await this.waitForSettlements(); await this.store.idle(); }

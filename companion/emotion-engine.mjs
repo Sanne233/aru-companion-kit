@@ -132,7 +132,8 @@ export function applySettlement(input, result, event, cfg, now = Date.now()) {
   st.emotion.cause = result.reason; st.emotion.label = moodLabel(st.emotion); st.emotion.since = now;
   st.lastSettlement = { ...result, delta: applied, dominant: dominantOf(st.drives, cfg), at: now, eventId: event.id };
   const entry = { id: event.id, type: 'dialogue', at: now, eventAt: event.at, user: event.user.slice(0, 300), assistant: event.assistant.slice(0, 300),
-    drives: { ...st.drives }, delta: applied, mood: st.emotion.label, reason: result.reason, innerNote: result.innerNote, source: result.source };
+    drives: { ...st.drives }, delta: applied, mood: st.emotion.label, reason: result.reason, innerNote: result.innerNote, source: result.source,
+    ...(result.fallbackReason ? { fallbackReason: result.fallbackReason } : {}), ...(result.usage ? { usage: result.usage } : {}) };
   addJournal(st, entry, cfg, now); st.revision++; return st;
 }
 export function calibrate(input, values, cfg, now = Date.now()) {

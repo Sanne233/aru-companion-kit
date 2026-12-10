@@ -23,6 +23,9 @@ test('HTTP handler separates phone, context and admin capabilities without expos
   for (const secret of ['admin-test', 'context-test', 'phone-test', 'apiKeyFile']) assert.equal(result.body.includes(secret), false);
   assert.equal((await request(handler, '/api/context', 'GET', undefined, 'context-test')).status, 200);
   assert.equal((await request(handler, '/api/config', 'PUT', {}, 'context-test')).status, 403);
+  f.runtime.testModel = async () => ({ ok: true, message: 'test-only' });
+  assert.equal((await request(handler, '/api/model/test', 'POST', {}, 'phone-test')).status, 403);
+  assert.equal((await request(handler, '/api/model/test', 'POST', {}, 'admin-test')).status, 200);
   const event = { eventId: 'app-1', kind: 'app.opened', app: '小红书', at: T0 };
   assert.equal((await request(handler, '/api/phone/events', 'POST', event, 'admin-test')).status, 403);
   const phone = await request(handler, '/api/phone/events', 'POST', event, 'phone-test'); assert.equal(phone.status, 200);

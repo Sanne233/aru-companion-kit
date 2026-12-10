@@ -54,6 +54,7 @@ export function createRequestHandler(runtime) {
       if (url.pathname === '/api/state' && req.method === 'GET') return send(res, 200, runtime.snapshot());
       if (url.pathname === '/api/config' && req.method === 'PUT') return send(res, 200, await runtime.applyConfig(await readBody(req)));
       if (url.pathname === '/api/model-key' && req.method === 'POST') { const body = await readBody(req); return send(res, 200, await runtime.setModelKey(body.key)); }
+      if (url.pathname === '/api/model/test' && req.method === 'POST') return send(res, 200, await runtime.testModel());
       if (url.pathname === '/api/action' && req.method === 'POST') return send(res, 200, await runtime.action(await readBody(req)));
       if (url.pathname === '/api/devices' && req.method === 'POST') {
         const body = await readBody(req);

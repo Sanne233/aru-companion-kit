@@ -116,6 +116,7 @@ function browserApp(boot) {
     if (selected.assistant) detail.append(el('p', 'subtle', '回应：' + selected.assistant));
     if (selected.innerNote) detail.append(el('blockquote', '', selected.innerNote));
     detail.append(el('p', 'hint', selected.reason || ''));
+    if (selected.fallbackReason) detail.append(el('p', 'error', '规则降级原因：' + selected.fallbackReason));
   }
   const get = (obj, path) => path.split('.').reduce((x, k) => x?.[k], obj);
   const set = (obj, path, value) => { const ks = path.split('.'), key = ks.pop(); ks.reduce((x, k) => x[k] ??= {}, obj)[key] = value; };
@@ -185,12 +186,24 @@ function browserApp(boot) {
     field(model, 'OpenAI 兼容 Base URL（含 /v1）', 'settlement.baseUrl', 'text');
     field(model, '模型名称', 'settlement.model', 'text');
     field(model, '结构化输出格式', 'settlement.responseFormat', 'select');
+    field(model, '结算超时 / 毫秒', 'settlement.timeoutMs', 'number', 500, 30000);
+    model.append(el('p', snapshot.lastSettlement?.source === 'fallback' ? 'error' : 'hint', snapshot.lastSettlement?.source === 'fallback'
+      ? '最近一轮使用规则降级：' + (snapshot.lastSettlement.fallbackReason || '结算模型未成功')
+      : snapshot.lastSettlement?.source === 'model' ? '最近一轮：模型结算成功' : '尚无成功的模型结算记录'));
     model.append(el('p', 'hint', '密钥只在本机配置。未配置或请求失败时使用规则结算，聊天与主动循环继续工作。'));
     if (boot.mode === 'web' && !snapshot.demo) {
       const key = el('input'); key.type = 'password'; key.placeholder = '后台小模型 API Key'; key.autocomplete = 'new-password'; key.setAttribute('aria-label', '后台小模型密钥');
       const setKey = el('button', '', '保存密钥');
       setKey.onclick = () => guarded(async () => { await api('/api/model-key', 'POST', { key: key.value.trim() }); key.value = ''; toast('已保存至本机私有文件'); });
       const keyRow = el('div', 'toolbar'); keyRow.append(key, setKey); model.append(keyRow);
+      const test = el('button', '', '测试结算模型'), result = el('p', 'hint', '使用两组示例测试，不发送真实聊天，不改变当前情绪。');
+      test.onclick = () => guarded(async () => {
+        if (dirty) { toast('请先保存设置再测试'); return; }
+        test.disabled = true; result.textContent = '正在测试亲昵和冲突两种情境…';
+        try { const report = await api('/api/model/test', 'POST', {}); result.textContent = report.message; result.className = report.ok ? 'hint' : 'error'; }
+        finally { test.disabled = false; }
+      });
+      model.append(test, result);
     }
     root.append(model);
     const manual = el('details', 'card'); manual.append(el('summary', '', '手动校准当前值'));
@@ -261,7 +274,7 @@ function browserApp(boot) {
     if (view === 'heart') {
       $('#bpm').textContent = snapshot.pulse.hr; $('#mood').textContent = snapshot.emotion.label; $('#breathing').textContent = '呼吸' + snapshot.pulse.breathing;
       for (const k of Object.keys(labels)) { $('#drive-' + k).style.width = snapshot.drives[k] + '%'; $('#num-' + k).textContent = Math.round(snapshot.drives[k]); }
-      $('#lastReason').textContent = snapshot.lastSettlement ? '最近结算 · ' + snapshot.lastSettlement.reason : '等待下一轮真实互动，状态由后台保存。';
+      $('#lastReason').textContent = snapshot.lastSettlement ? (snapshot.lastSettlement.source === 'fallback' ? '规则降级（' + (snapshot.lastSettlement.fallbackReason || '模型未成功结算') + '） · ' : snapshot.lastSettlement.source === 'model' ? '模型结算 · ' : '最近结算 · ') + snapshot.lastSettlement.reason : '等待下一轮真实互动，状态由后台保存。';
       $('#deliveryState').textContent = '本轮已主动 ' + snapshot.chain + ' 次 · 今日 ' + snapshot.delivery.daily.count + ' 次\n' + snapshot.delivery.reason + (snapshot.status.lastError ? ' · ' + snapshot.status.lastError : '');
       $('#pauseButton').textContent = snapshot.config.simulation.paused ? '继续推演' : '暂停推演'; $('#demoCard').hidden = !snapshot.demo || boot.mode === 'aru';
       renderJournal();
