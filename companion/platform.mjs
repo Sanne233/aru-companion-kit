@@ -89,7 +89,7 @@ export function openFile(path) {
 
 const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
-/** name 形如 "aru-wechat"；script 为程序绝对路径；logFile 为输出日志 */
+/** name 为独立服务标识；script 为程序绝对路径；logFile 为输出日志 */
 export function installService({ name, description, script, logFile }) {
   const node = process.execPath;
   if (IS_MAC) {
@@ -193,6 +193,15 @@ export function restartService(name) {
     else if (isRoot()) execFileSync("systemctl", ["restart", `${name}.service`], { stdio: "ignore" });
     else execFileSync("systemctl", ["--user", "restart", `${name}.service`], { stdio: "ignore" });
     return true;
+  } catch { return false; }
+}
+
+/** Read-only guard against accidentally enabling two companion services. */
+export function serviceRunning(name) {
+  try {
+    if (IS_MAC) return /\bpid = \d+/.test(execFileSync('launchctl', ['print', 'gui/' + process.getuid() + '/local.' + name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    if (IS_WIN) return /Running/i.test(execFileSync('powershell.exe', ['-NoProfile', '-Command', "(Get-ScheduledTask -TaskName 'AruCompanionKit-" + name + "' -ErrorAction SilentlyContinue).State"], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return execFileSync('systemctl', [...(isRoot() ? [] : ['--user']), 'is-active', name + '.service'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'active';
   } catch { return false; }
 }
 

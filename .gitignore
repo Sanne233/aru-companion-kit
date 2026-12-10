@@ -3,3 +3,10 @@ node_modules/
 *.log
 .aru-wechat/
 .aru-companion/
+.aru-companion-fusion/
+.demo/
+.preview/
+preview/*
+!preview/Aru_Fusion_Preview.html
+*.tmp
+*.shortcut.signed

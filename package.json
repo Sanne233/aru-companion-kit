@@ -1,0 +1,14 @@
+{
+  "name": "aru-companion-fusion",
+  "version": "0.2.0-preview",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test companion/tests/*.test.mjs",
+    "build:preview": "node companion/build-preview.mjs",
+    "demo": "node companion/aru-companion.mjs demo",
+    "start": "node companion/aru-companion.mjs run"
+  },
+  "license": "MIT"
+}
