@@ -48,6 +48,13 @@ test('already running fusion service is verified without repeated installation o
     run: args => commands.push(args), verify: async () => verified, open: () => {}, log: () => {} });
   assert.equal(commands.length, 0);
 });
+test('explicit restart reloads an existing service without replacing pairing or installing again', async t => {
+  const home = profile(t), commands = [];
+  await connectLocal({ home, name: '鼠鼠', restart: true, running: name => name === 'aru-companion-fusion', fetchImpl: apiFetch,
+    run: args => commands.push(args), verify: async () => verified, open: () => {}, log: () => {} });
+  assert.deepEqual(commands, [['restart', '--home', home]]);
+  assert.deepEqual(readJSON(join(home, 'aru.json')), credentials);
+});
 test('old active service and failed synchronization cannot produce a success message', async t => {
   const home = profile(t), logs = [];
   await assert.rejects(connectLocal({ home, running: () => true }), /原版伴侣服务/);

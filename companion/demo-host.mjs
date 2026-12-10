@@ -9,12 +9,17 @@ export class DemoHost {
     const uid = 'user-' + randomUUID(), aid = 'assistant-' + randomUUID();
     this.conv.messages.push({ messageId: uid, role: 'user', status: 'completed', content: user, createdAt: at, updatedAt: at },
       { messageId: aid, role: 'assistant', status: 'completed', content: assistant, createdAt: at, updatedAt: at });
+    this.conv.activeTurn = { source: 'client', state: 'completed', userMessageId: uid, assistantMessageId: aid, createdAt: at };
     this.conv.updatedAt = Math.max(at, this.conv.updatedAt + 1);
     return { id: aid, userMessageId: uid };
   }
   demoMessage(user, assistant) { return this.addRound(user, assistant, this.clock()); }
   async conversations() { return { conversations: [{ conversationId: this.conv.conversationId, updatedAt: this.conv.updatedAt, activeTurn: this.conv.activeTurn }] }; }
-  async conversation() { return structuredClone(this.conv); }
+  async conversation() {
+    const value = structuredClone(this.conv);
+    value.messages = value.messages.map((m, position) => ({ ...m, position })).filter(m => m.role !== 'system');
+    return value;
+  }
   async initiative() { return { revision: 1 + this.fired.length, rules: structuredClone(this.rules) }; }
   async ensureRule(id) {
     if (this.rules.some(r => r.ruleId === id)) return id;
@@ -28,6 +33,7 @@ export class DemoHost {
     this.fired.push({ ruleId, conversationId, instructions, at: now });
     this.conv.messages.push({ messageId: 'system-' + randomUUID(), role: 'system', status: 'completed', content: instructions, createdAt: now, updatedAt: now },
       { messageId: 'proactive-' + randomUUID(), role: 'assistant', status: 'completed', content: '刚刚想起你了。忙完了，回来跟我说说今天吧。', createdAt: now, updatedAt: now });
+    this.conv.activeTurn = { source: 'proactive', state: 'completed', ruleId, assistantMessageId: this.conv.messages.at(-1).messageId, createdAt: now };
     this.conv.updatedAt = Math.max(now, this.conv.updatedAt + 1);
     return structuredClone(rule);
   }

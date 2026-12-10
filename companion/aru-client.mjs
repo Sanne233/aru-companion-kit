@@ -78,11 +78,18 @@ export const latestUser = data => (data.messages || []).filter(m => m.role === '
 export function completedRounds(data) {
   const rounds = []; let input = null;
   for (const m of data.messages || []) {
-    if (m.role === 'user' || m.role === 'system') input = m;
-    if (m.role === 'assistant' && m.status === 'completed' && input?.role === 'user') {
-      rounds.push({ id: m.messageId, userMessageId: input.messageId, at: Number(m.updatedAt) || Number(m.createdAt) || 0, userAt: Number(input.createdAt) || 0,
-        user: String(input.content || ''), assistant: String(m.content || ''), recent: (data.messages || []).slice(0, (data.messages || []).indexOf(m) + 1).filter(x => ['user', 'assistant'].includes(x.role) && x.status === 'completed').slice(-12) });
-    }
+    if (m.role === 'user') { input = m; continue; }
+    if (m.role === 'system') { input = null; continue; }
+    if (m.role !== 'assistant') continue;
+    const user = input; input = null;
+    // Host 0.39 hides system seeds from public history. One real user may
+    // therefore be followed by several assistants; only its own first reply
+    // completes that dialogue. Ledger position gaps also reveal a hidden seed.
+    if (!user || m.status !== 'completed') continue;
+    if (Number.isSafeInteger(user.position) && Number.isSafeInteger(m.position) && m.position !== user.position + 1) continue;
+    if (data.activeTurn?.assistantMessageId === m.messageId && data.activeTurn.source === 'proactive') continue;
+    rounds.push({ id: m.messageId, userMessageId: user.messageId, at: Number(m.updatedAt) || Number(m.createdAt) || 0, userAt: Number(user.createdAt) || 0,
+      user: String(user.content || ''), assistant: String(m.content || ''), recent: (data.messages || []).slice(0, (data.messages || []).indexOf(m) + 1).filter(x => ['user', 'assistant'].includes(x.role) && x.status === 'completed').slice(-12) });
   }
   return rounds;
 }

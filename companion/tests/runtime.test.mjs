@@ -59,6 +59,37 @@ test('native messages use the original conversation and reconcile after a lost r
   assert.equal(f.runtime.store.read().lastUser.messageId, userId);
   assert.equal(f.aru.fired[0].conversationId, 'demo-conversation');
   assert.match(f.aru.fired[0].instructions, /完整的人设/);
+  assert.equal(f.runtime.store.read().delivery.pending, null);
+  const journals = f.runtime.store.read().journal.length;
+  await f.runtime.scan(); await f.runtime.waitForSettlements();
+  assert.equal(f.runtime.store.read().journal.length, journals);
+  assert.equal(f.runtime.store.read().journal.filter(e => e.type === 'proactive').length, 1);
+});
+test('native durable outcome reconciles a hidden seed even after a real user replaces activeTurn', async () => {
+  const f = fixture(); await f.runtime.tick();
+  await f.runtime.applyConfig({ quietHours: { enabled: false }, proactive: { normalCooldownSec: 10, fullCooldownSec: 10 } });
+  await f.runtime.action({ id: 'high', kind: 'calibrate', values: { possess: 100 } }); f.advance(20000);
+  const fire = f.aru.fire.bind(f.aru);
+  f.aru.fire = async (...args) => {
+    await fire(...args); f.advance(1000); f.aru.demoMessage('收到啦', '我在'); throw new TypeError('response lost');
+  };
+  await f.runtime.maybeTrigger(); await f.runtime.scan(); await f.runtime.waitForSettlements(); await f.runtime.reconcile();
+  const s = f.runtime.store.read();
+  assert.equal(s.delivery.pending, null); assert.equal(s.delivery.daily.count, 1);
+  assert.equal(s.chain.count, 0);
+  assert.equal(s.journal.filter(e => e.type === 'proactive').length, 1);
+  assert.equal(s.journal.filter(e => e.type === 'dialogue').length, 1);
+});
+test('an unrelated native rule delivery does not confirm this unknown request', async () => {
+  const f = fixture(); await f.runtime.tick();
+  await f.runtime.applyConfig({ quietHours: { enabled: false }, proactive: { normalCooldownSec: 10, fullCooldownSec: 10 } });
+  await f.runtime.action({ id: 'high', kind: 'calibrate', values: { possess: 100 } }); f.advance(20000);
+  f.aru.fire = async () => { throw new TypeError('offline'); };
+  await f.runtime.maybeTrigger();
+  Object.assign(f.aru.rules[0], { instructions: 'another request', lastAttemptAt: f.now(), lastDeliveredAt: f.now() });
+  await f.runtime.reconcile();
+  assert.equal(f.runtime.store.read().delivery.pending.status, 'unknown');
+  assert.equal(f.runtime.store.read().delivery.daily.count, 0);
 });
 test('an unknown request without Host evidence blocks retries until operator recovery', async () => {
   const f = fixture(); await f.runtime.tick(); await f.runtime.applyConfig({ quietHours: { enabled: false }, proactive: { normalCooldownSec: 10, fullCooldownSec: 10 } });

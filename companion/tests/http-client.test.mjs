@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { createRequestHandler } from '../http-server.mjs';
-import { AruClient } from '../aru-client.mjs';
+import { AruClient, completedRounds } from '../aru-client.mjs';
 import { fixture, T0 } from './helpers.mjs';
 function request(handler, path, method = 'GET', data, token = '') {
   return new Promise((resolve, reject) => {
@@ -51,4 +51,12 @@ test('conflicting revisions are refreshed before a bounded mutation retry', asyn
     assert.equal(JSON.parse(init.body).expectedRevision, 2); return { ok: true, json: async () => ({ revision: 3 }) };
   } });
   await client.revisionMutation(client.base + '/initiative/rules/r', { title: 'x' }); assert.equal(puts, 2); assert.equal(gets, 2);
+});
+test('hidden proactive system seeds never reuse the previous real user for settlement', () => {
+  const message = (messageId, role, position, status = 'completed') => ({ messageId, role, position, status, content: messageId, createdAt: T0, updatedAt: T0 });
+  const messages = [message('u1', 'user', 0), message('a1', 'assistant', 1), message('p1', 'assistant', 3),
+    message('p2', 'assistant', 5), message('u2', 'user', 6), message('a2', 'assistant', 7)];
+  assert.deepEqual(completedRounds({ messages }).map(e => [e.userMessageId, e.id]), [['u1', 'a1'], ['u2', 'a2']]);
+  assert.deepEqual(completedRounds({ messages: [message('u', 'user', 0), message('p', 'assistant', 2)] }), []);
+  assert.deepEqual(completedRounds({ messages: [message('u', 'user', 0), message('failed', 'assistant', 1, 'failed'), message('p', 'assistant', 3)] }), []);
 });

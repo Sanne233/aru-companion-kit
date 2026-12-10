@@ -214,12 +214,21 @@ export class FusionRuntime {
     const data = await this.aru.conversation(p.conversationId, true);
     const messages = data.messages || [];
     const index = messages.findIndex(m => m.role === 'system' && String(m.content).includes('[伴侣事件:' + p.id + ']'));
-    if (index >= 0) {
-      const reply = messages.slice(index + 1).find(m => m.role === 'assistant');
+    const ruleId = this.store.read().rules.emotion;
+    const turn = data.activeTurn;
+    const matchingTurn = turn?.source === 'proactive' && turn.ruleId === ruleId && turn.createdAt >= (p.requestedAt || p.at);
+    const replyId = p.assistantMessageId || (matchingTurn ? turn.assistantMessageId : null);
+    if (index >= 0 || replyId) {
+      const reply = replyId ? messages.find(m => m.messageId === replyId && m.role === 'assistant')
+        : messages.slice(index + 1).find(m => m.role === 'assistant');
       await this.store.update(s => {
         if (s.delivery.pending?.id !== p.id) return s;
+        if (reply?.messageId) s.delivery.pending.assistantMessageId = reply.messageId;
         acceptTrigger(s, this.cfg, p.requestedAt || this.clock());
         if (reply && ['completed', 'failed', 'cancelled', 'interrupted'].includes(reply.status)) {
+          // Remove only an older version's misclassified copy of this same
+          // proactive reply. It must never look like a fresh user response.
+          s.journal = s.journal.filter(e => !(e.type === 'dialogue' && e.id === reply.messageId));
           addJournal(s, { id: 'sent:' + p.id, type: 'proactive', at: this.clock(), assistant: String(reply.content || '').slice(0, 300),
             reason: reply.status === 'completed' ? 'Aru 原生主动回合完成' : '主动回合已结束：' + reply.status, innerNote: '', source: 'aru', drives: { ...projectState(s, this.cfg, this.clock()).drives } }, this.cfg, this.clock());
           s.delivery.pending = null;
@@ -227,8 +236,19 @@ export class FusionRuntime {
         return s;
       });
     } else {
-      const init = await this.aru.initiative(), rule = init.rules?.find(r => r.ruleId === this.store.read().rules.emotion);
-      if (rule?.lastFailure && rule.lastAttemptAt >= (p.requestedAt || p.at)) await this.store.update(s => {
+      const init = await this.aru.initiative(), rule = init.rules?.find(r => r.ruleId === ruleId);
+      // A user can replace activeTurn before the next observer poll. The
+      // native rule's durable outcome still confirms this exact instruction
+      // marker; never associate an unrelated assistant message by timing alone.
+      const sameAttempt = rule?.instructions?.includes('[伴侣事件:' + p.id + ']') && rule.lastAttemptAt >= (p.requestedAt || p.at);
+      if (sameAttempt && !rule.runningAt && !rule.lastFailure && rule.lastDeliveredAt >= (p.requestedAt || p.at)) await this.store.update(s => {
+        if (s.delivery.pending?.id !== p.id) return s;
+        acceptTrigger(s, this.cfg, rule.lastAttemptAt);
+        addJournal(s, { id: 'sent:' + p.id, type: 'proactive', at: rule.lastDeliveredAt, assistant: '',
+          reason: 'Aru 已确认主动回合完成；内容可在原对话中查看', innerNote: '', source: 'aru', drives: { ...projectState(s, this.cfg, this.clock()).drives } }, this.cfg, this.clock());
+        s.delivery.pending = null; return s;
+      });
+      else if (rule?.lastFailure && rule.lastAttemptAt >= (p.requestedAt || p.at)) await this.store.update(s => {
         if (s.delivery.pending?.id === p.id) { s.delivery.pending = null; s.delivery.retryAt = this.clock() + 30000; } return s;
       });
       else if (this.clock() - p.at > 60000) this.status.lastError = '主动请求结果待核对；为避免重复，暂不再次发送';

@@ -89,7 +89,7 @@ async function main() {
     process.once('SIGINT', close); process.once('SIGTERM', close); return;
   }
   if (command === 'pair') return pair();
-  if (command === 'connect') return connectLocal({ home: directory(), name: arg('name') });
+  if (command === 'connect') return connectLocal({ home: directory(), name: arg('name'), restart: flag('restart') });
   if (command === 'import-legacy') {
     const result = await importLegacy(resolve(arg('from') || join(homedir(), '.aru-companion')), directory(), { dryRun: flag('dry-run'), readPage: !flag('offline') });
     console.log(JSON.stringify(result, null, 2)); return;
@@ -113,7 +113,12 @@ async function main() {
     console.log(installService({ name: SERVICE_NAME, description: 'Aru 融合伴侣', script, logFile: join(home, 'service.log') })); return;
   }
   if (command === 'uninstall-service') { uninstallService(SERVICE_NAME); console.log('已停止融合版服务；数据和原版服务保留。'); return; }
-  if (command === 'restart') { console.log(restartService(SERVICE_NAME) ? '已重启融合版服务。' : '未找到融合版服务。'); return; }
+  if (command === 'restart') {
+    const ok = restartService(SERVICE_NAME);
+    console.log(ok ? '已重启融合版服务。' : '无法重启融合版服务；请检查服务是否已安装及当前终端权限。');
+    if (!ok) process.exitCode = 1;
+    return;
+  }
   console.log('用法：node companion/aru-companion.mjs <demo|run|connect|pair|import-legacy|status|config|persona|install-service|uninstall-service|restart> [--home 路径]\\n先体验：node companion/aru-companion.mjs demo --open');
   if (command) process.exitCode = 1;
 }

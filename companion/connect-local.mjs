@@ -42,7 +42,7 @@ export async function verifyConnection({ home, client, fetchImpl = fetch }) {
   return { url, hasConversation: !!snapshot.lastUser, settlementModelConfigured: !!(cfg.settlement.baseUrl && cfg.settlement.model && (cfg.settlement.apiKeyFile || process.env[cfg.settlement.apiKeyEnv])) };
 }
 
-export async function connectLocal({ home, name, log = console.log, fetchImpl = fetch,
+export async function connectLocal({ home, name, restart = false, log = console.log, fetchImpl = fetch,
   run = args => execFileSync(process.execPath, [CLI, ...args], { stdio: 'inherit' }),
   hostFinder = findAruHost, running = serviceRunning, verify = verifyConnection,
   open = openFile, sleep = wait, attempts = 20,
@@ -67,6 +67,7 @@ export async function connectLocal({ home, name, log = console.log, fetchImpl = 
   if (!['127.0.0.1', '::1'].includes(cfg.server.host) || !cfg.server.port) throw new Error('请使用固定的本机面板端口后再连接。');
   log('已确认目标：' + target.displayName + '。正在启动融合版独立服务。');
   if (!running('aru-companion-fusion')) run(['install-service', '--home', home]);
+  else if (restart) { log('正在重启已有融合版服务以加载更新；保留配对与设置。'); run(['restart', '--home', home]); }
   else log('融合版服务已运行，正在核对连接；不会重复配对或重装。');
   let result;
   for (let i = 0; i < attempts; i++) {
